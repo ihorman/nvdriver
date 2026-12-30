@@ -1374,12 +1374,7 @@ pub(crate) fn run_runtime_hold(
                 pci,
                 main_ctx_size,
                 mapped.unwrap_or(0),
-                // The real PCI BAR1 length, not the identity-map extent. `map_bytes` is the
-                // size of the 1:1 identity map that was just installed (IDENTITY_BYTES =
-                // 0x7fe0_0000 here), so passing it as `bar1_bytes` made the engine see a
-                // 2 GiB - 2 MiB aperture on a board whose BAR1 is 16 GiB. The identity extent
-                // is still recorded in `bar1_identity_bytes` by activate(), so nothing is lost.
-                aperture,
+                if mapped.is_some() { map_bytes } else { 0 },
                 use_dynamic,
                 computed.usable,
                 nvlink_ready,
