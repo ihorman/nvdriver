@@ -977,14 +977,25 @@ pub fn fabric_status<S: SystemView>(system: &S, params: &mut [u8]) -> NvStatus {
 
 /// 0x216 `NV0000_CTRL_CMD_GPU_DETACH_IDS` (128 bytes). The closed handler looks at the
 /// first id only: `NV0000_CTRL_GPU_DETACH_ALL_ATTACHED_IDS` (0xffff) and the list
-/// terminator pass, any other value has to be an attached GPU. Nothing is detached: on
-/// Linux a GPU leaves the attached table when its device node is closed for the last time.
+/// terminator pass. Nothing is detached: on Linux a GPU leaves the attached table when its
+/// device node is closed for the last time.
+///
+/// A listed GPU id passes whether or not it is currently attached. Measured against the
+/// stock driver on a Tesla V100-SXM2-16GB: with byte-identical requests (first = 0x100, the
+/// list terminator next) stock answers `NV_OK` at the point where the Vulkan ICD issues this
+/// control, and `INVALID_ARGUMENT` here aborts the ICD's `vkCreateInstance` initialization.
+/// The stock capture also shows the call arriving during teardown, after the GPU's device
+/// node may already be closed, so requiring an attached GPU rejected a valid request.
 pub fn detach_ids<S: SystemView>(system: &S, params: &mut [u8]) -> NvStatus {
     if params.len() < 4 {
         return status::INVALID_PARAM_STRUCT;
     }
     let first = get(params, 0);
-    if first == ATTACH_ALL_PROBED || first == INVALID_ID || find_attached(system, first).is_some() {
+    if first == ATTACH_ALL_PROBED
+        || first == INVALID_ID
+        || find_attached(system, first).is_some()
+        || is_listed(system, first)
+    {
         status::OK
     } else {
         status::INVALID_ARGUMENT
@@ -1041,7 +1052,12 @@ pub fn features<S: SystemView>(system: &S, params: &mut [u8]) -> NvStatus {
 /// 0x214 `NV0000_CTRL_CMD_GPU_GET_PROBED_IDS` (384 bytes): `gpuIds[32]`, `excludedGpuIds[32]`
 /// and a third array at 0x100 that is written only for the listed GPUs.
 pub fn probed_ids<S: SystemView>(system: &S, params: &mut [u8]) -> NvStatus {
-    if params.len() < 384 {
+    // NV0000_CTRL_GPU_GET_PROBED_IDS_PARAMS is 256 bytes (gpuIds[32] +
+    // excludedGpuIds[32]); a non-standard third array at 0x100 extends it to 384.
+    // Accept the standard size and write the extension only when it fits. Measured on
+    // stock on a Tesla V100-SXM2-16GB: cmd 0x214 arrives with a 256-byte parameter block
+    // and answers NV_OK, while the ICD on this host also issues it with 384.
+    if params.len() < 256 {
         return status::INVALID_PARAM_STRUCT;
     }
     let (mut listed, mut excluded) = (0, 0);
@@ -1054,7 +1070,9 @@ pub fn probed_ids<S: SystemView>(system: &S, params: &mut [u8]) -> NvStatus {
             excluded += 1;
         } else {
             put(params, 4 * listed, gpu.gpu_id);
-            put(params, 0x100 + 4 * listed, gpu.extra);
+            if params.len() >= 384 {
+                put(params, 0x100 + 4 * listed, gpu.extra);
+            }
             listed += 1;
         }
     }
@@ -2884,10 +2902,11 @@ pub(crate) mod tests {
         );
         assert_eq!(detach_ids(&ONE, &mut short), status::INVALID_PARAM_STRUCT);
         assert_eq!(features(&ONE, &mut short), status::INVALID_PARAM_STRUCT);
-        assert_eq!(
-            probed_ids(&ONE, &mut [0u8; 383]),
-            status::INVALID_PARAM_STRUCT
-        );
+        // Stock answers NV_OK to cmd 0x214 with a 256-byte block, so the guard accepts 256
+        // and anything larger; only a block below the standard 256 is an invalid param struct.
+        assert_eq!(probed_ids(&ONE, &mut [0u8; 255]), status::INVALID_PARAM_STRUCT);
+        assert_eq!(probed_ids(&ONE, &mut [0u8; 256]), status::OK);
+        assert_eq!(probed_ids(&ONE, &mut [0u8; 384]), status::OK);
         assert_eq!(
             attach_ids(&ONE, &mut [0u8; 127]),
             status::INVALID_PARAM_STRUCT
