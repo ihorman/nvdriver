@@ -2904,7 +2904,10 @@ pub(crate) mod tests {
         assert_eq!(features(&ONE, &mut short), status::INVALID_PARAM_STRUCT);
         // Stock answers NV_OK to cmd 0x214 with a 256-byte block, so the guard accepts 256
         // and anything larger; only a block below the standard 256 is an invalid param struct.
-        assert_eq!(probed_ids(&ONE, &mut [0u8; 255]), status::INVALID_PARAM_STRUCT);
+        assert_eq!(
+            probed_ids(&ONE, &mut [0u8; 255]),
+            status::INVALID_PARAM_STRUCT
+        );
         assert_eq!(probed_ids(&ONE, &mut [0u8; 256]), status::OK);
         assert_eq!(probed_ids(&ONE, &mut [0u8; 384]), status::OK);
         assert_eq!(
