@@ -734,7 +734,7 @@ pub fn extra_control_size_matches(cmd: u32, size: u32) -> bool {
 }
 
 /// Whether `size` is a second block size of `cmd` that nvdriver admits on purpose although stock
-/// 580.178.04 does not, so a shipped client that issues it keeps working (`SD-5190`). Unlike
+/// 580.178.04 does not, so a shipped client that issues it keeps working (stock divergence SD-5190). Unlike
 /// [`r620_resized_control`] and its siblings this is not a resize between releases: one release
 /// sends the same control at two sizes and stock refuses the smaller one. This predicate matches
 /// exactly 256 and nothing else, so through the RM control path the admitted set for 0x214 is

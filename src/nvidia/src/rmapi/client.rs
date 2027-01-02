@@ -1073,7 +1073,7 @@ pub fn features<S: SystemView>(system: &S, params: &mut [u8]) -> NvStatus {
 /// 256 bytes, the size of the pre-580 two-array structure. Stock 580.178.04 refuses that 256-byte
 /// block with `NV_ERR_INVALID_ARGUMENT`: measured through `NV_ESC_RM_CONTROL` against a stock
 /// `nvidia.ko` 580.178.04, 384 gave `NV_OK` and 256 gave `NV_ERR_INVALID_ARGUMENT`. Admitting
-/// exactly 256 is therefore a deliberate divergence from stock, recorded as `SD-5190`. Blocks of
+/// exactly 256 is therefore a deliberate stock divergence SD-5190. Blocks of
 /// 257..=383 bytes and below 256 stay refused. The third array is written only when the caller's
 /// block is large enough to hold it ([`crate::rmapi::server::alternate_block_size`]).
 pub fn probed_ids<S: SystemView>(system: &S, params: &mut [u8]) -> NvStatus {
