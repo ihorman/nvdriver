@@ -6992,14 +6992,15 @@ Existing entries keep their original numbers.
   Rust helper `client::probed_ids` called directly accepts any slice of at least 384 bytes, which is where the
   `>= 384` reading comes from; it is not what the ioctl path admits.
 - **Why:** the Vulkan ICD shipped inside the 580.178.04 package itself, `libGLX_nvidia.so.580.178.04`, issues the
-  256-byte block -- measured live as `RM_CONTROL cmd=0x214 status=0x1f size=256` from `vulkaninfo` on this host -- so
-  on stock `vkCreateInstance` cannot get past this control. Admitting 256 is what lets the shipped ICD work.
+  256-byte block. Before this change, `vulkaninfo` on `nvidia_rs` logged
+  `RM_CONTROL cmd=0x214 status=0x1f size=256`. Admitting 256 lets the ICD get past this control.
+  Whether `vkCreateInstance` fails here on stock is unverified. Only the direct ioctl was measured on stock.
   `analysis/closed-driver-580/rmapi-userspace.json` records `trace_psz: [384]` for cmd 532 in the `cuInit` capture, so
   the 384-byte form is live too.
 - **Stock's likely reason:** Guess: the kernel side was moved to the R580 384-byte structure and the ICD was not rebuilt
   against the resized `NV0000_CTRL_GPU_GET_PROBED_IDS_PARAMS`, so stock refuses a request its own userspace issues. No
   source states this; every size above is a measurement.
-- **Suspect it when:** `vkCreateInstance` returns `VK_ERROR_INITIALIZATION_FAILED` and a trace shows
+- **Suspect it when:** on `nvidia_rs` before this change, `vkCreateInstance` returns `VK_ERROR_INITIALIZATION_FAILED` and a trace shows
   `RM_CONTROL cmd=0x214 status=0x1f size=256`; or a client or test expects stock's refusal of the 256-byte block and
   receives `NV_OK` from nvdriver.
 - **Code:** `probed_ids` in `src/nvidia/src/rmapi/client.rs`, `alternate_block_size` in `src/nvidia/src/rmapi/server.rs`
