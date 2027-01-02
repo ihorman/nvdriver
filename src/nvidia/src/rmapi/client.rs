@@ -3046,16 +3046,15 @@ pub(crate) mod tests {
         // interface, and its commit message says "probed_ids reverts to the 384-byte minimum,
         // so no R580 divergence and no SD entry is needed". That is correct about stock: measured
         // on this host, stock nvidia.ko 580.178.04 answers NV_ERR_INVALID_ARGUMENT to a 256-byte
-        // 0x214. This PR deliberately disagrees, and the disagreement is the whole point of it:
-        // the Vulkan ICD shipped inside the 580.178.04 package itself, libGLX_nvidia.so.580.178.04,
-        // issues exactly that 256-byte block on an R580 system -- captured live as
-        // `RM_CONTROL cmd=0x214 status=0x1f size=256` from vulkaninfo -- so refusing it leaves
-        // vkCreateInstance unable to get past this control. Admitting exactly 256 is a deliberate
-        // divergence from stock, recorded as SD-5190. See nvdriver/nvdriver#5190, where the
-        // collision with 8a665eff is put to the maintainers rather than resolved silently here.
-        // If the maintainers side with 8a665eff, this assertion flips back and the ICD stays
-        // broken on stock-compatible grounds; that call is theirs, not this patch's.
-
+        // 0x214 in a direct ioctl. This PR deliberately disagrees: the Vulkan ICD shipped inside
+        // the 580.178.04 package itself, libGLX_nvidia.so.580.178.04, issues exactly that 256-byte
+        // block -- captured live as `RM_CONTROL cmd=0x214 status=0x1f size=256` from vulkaninfo
+        // on nvidia_rs, not on stock. Whether stock vkCreateInstance fails at this control has not
+        // been observed (no stock vulkaninfo run was recorded), so that is unverified. Admitting
+        // exactly 256 is a deliberate divergence from stock, recorded as SD-5190. See
+        // nvdriver/nvdriver#5190, where the collision with 8a665eff is put to the maintainers
+        // rather than resolved silently here. If the maintainers side with 8a665eff, this
+        // assertion flips back; that call is theirs, not this patch's.
 
         // Content, not only the status: 256 fills the two arrays and must leave the third alone,
         // 384 fills all three.
@@ -3119,7 +3118,7 @@ pub(crate) mod tests {
             "third array entry of the listed GPU"
         );
         assert!(
-            (65..96).all(|i| word(&large, i) == 0xa5a5_a5a5 || word(&large, i) == 0),
+            (65..96).all(|i| word(&large, i) == 0xa5a5_a5a5),
             "unused third array entries are not written for unlisted GPUs"
         );
         assert_eq!(

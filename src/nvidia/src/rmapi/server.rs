@@ -744,9 +744,11 @@ pub fn extra_control_size_matches(cmd: u32, size: u32) -> bool {
 /// `gpuIds[32]`, `excludedGpuIds[32]` and `gpuFlags[32]`, `NV_MAX_DEVICES` 32 in the
 /// `ctrl0000gpu.h` of 580.178.04 -- and `libcuda.so.580.178.04` sends that from `cuInit`. The
 /// Vulkan ICD shipped in the same package, `libGLX_nvidia.so.580.178.04`, sends 256 bytes instead;
-/// measured live as `RM_CONTROL cmd=0x214 ... size=256` from `vulkaninfo`. Stock 580.178.04
-/// refuses that 256-byte block with `NV_ERR_INVALID_ARGUMENT`, so admitting exactly 256 is what
-/// lets `vkCreateInstance` get past this control. Blocks of 257..=383 bytes stay refused, as stock
+/// measured live as `RM_CONTROL cmd=0x214 ... size=256` from `vulkaninfo` on nvdriver (`nvidia_rs`),
+/// not on stock. Stock 580.178.04 refuses that 256-byte block with `NV_ERR_INVALID_ARGUMENT` in a
+/// direct ioctl measurement. Whether stock `vkCreateInstance` fails at this control is unverified:
+/// no stock `vulkaninfo` run was recorded. On nvdriver, admitting exactly 256 lets
+/// `vkCreateInstance` get past this control. Blocks of 257..=383 bytes stay refused, as stock
 /// refuses them. `analysis/closed-driver-580/rmapi-userspace.json` records `trace_psz: [384]` for
 /// cmd 532 in the `cuInit` capture, so the 384-byte form is live too. A GMCAPI interface has its own
 /// exact table, so nothing is added there (`extra_control_size_matches` keeps the release check,
